@@ -81,7 +81,10 @@ which this part comes from, so a post renders the same on both.
 An image alone on the body's first line, followed by a blank line or nothing, is the post's
 **cover**: the gateway shows it as a banner above the title and gives it to link previews
 (`og:image`; a cover stored in the post is served at `/posts/<id>/cover`, never as SVG). It needs no
-field of its own, so a reader that doesn't know covers shows it as the post's first image.
+field of its own, so a reader that doesn't know covers shows it as the post's first image. Previews
+are about 1.91:1 (1200x628, the shape the dapp crops covers to); a stored cover that X would crop by
+more than a tenth to fill one, like a 5:2 banner, still shows on the page, but the preview is the
+gateway's drawn card.
 
 ```
 ![](data:image/webp;base64,UklGR…)

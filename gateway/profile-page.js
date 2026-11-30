@@ -380,7 +380,8 @@ const STYLE = ':root{--bg:#fff;--fg:#000;--muted:#666;--panel:#f5f5f5;--btn-bg:#
   '.replies{margin-top:4px}.reply{padding:12px 0;border-bottom:1px solid var(--panel)}.reply-head{font-size:12px;margin-bottom:4px}' +
   '.reply-head a{color:var(--fg)}.reply-date{margin-left:10px;color:var(--muted)!important;text-decoration:none}' +
   '.reply-text{font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.replies-note{margin-top:8px}' +
-  '.cover{margin:0 0 28px}.cover img{display:block;width:100%;height:auto;aspect-ratio:5/2;object-fit:cover;background:var(--panel)}' +
+  // A stored cover carries its size, so it shows whole at its own shape; one on the web holds the link-preview shape.
+  '.cover{margin:0 0 28px}.cover img{display:block;width:100%;height:auto;background:var(--panel)}.cover img:not([width]){aspect-ratio:1200/628;object-fit:cover}' +
   '.reply-form{display:none;margin-top:16px}:root.js .reply-form{display:block}:root.js .reply-link{display:none}' +
   '.reply-form textarea{display:block;width:100%;min-height:84px;padding:10px 0;font:inherit;font-size:15px;line-height:1.5;color:var(--fg);' +
   'background:transparent;border:0;border-bottom:1px solid var(--muted);border-radius:0;outline:none;resize:vertical}.reply-form textarea:focus{border-bottom:2px solid var(--fg)}' +
@@ -448,13 +449,13 @@ export function renderLayout({ title, head = '', body, subtitle = '', icon = '<l
 
 // Link-preview tags. `url` is the page on the host it was asked for (gwei.limo or gwei.domains), and
 // a 1200x630 `image` (a card, see cardImage) is shown large.
-export function metaTags({ title, description, url, image, imageWidth, imageHeight, imageAlt, type = 'website', large = imageWidth > imageHeight }) {
+export function metaTags({ title, description, url, image, imageWidth, imageHeight, imageType = 'image/png', imageAlt, type = 'website', large = imageWidth > imageHeight }) {
   const tag = (attr, key, value) => `<meta ${attr}="${key}" content="${escapeHtml(value)}">`;
   return `<link rel="canonical" href="${escapeHtml(url)}">` + tag('name', 'description', description) +
     tag('property', 'og:type', type) + tag('property', 'og:site_name', 'Gwei Name Service') +
     tag('property', 'og:title', title) + tag('property', 'og:description', description) +
     tag('property', 'og:url', url) + tag('property', 'og:image', image) +
-    (imageWidth ? tag('property', 'og:image:type', 'image/png') + tag('property', 'og:image:width', imageWidth) + tag('property', 'og:image:height', imageHeight) : '') +
+    (imageWidth ? tag('property', 'og:image:type', imageType) + tag('property', 'og:image:width', imageWidth) + tag('property', 'og:image:height', imageHeight) : '') +
     (imageAlt ? tag('property', 'og:image:alt', imageAlt) : '') +
     tag('name', 'twitter:card', large ? 'summary_large_image' : 'summary') + tag('name', 'twitter:title', title) +
     tag('name', 'twitter:description', description) + tag('name', 'twitter:image', image) +

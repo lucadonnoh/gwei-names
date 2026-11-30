@@ -9,7 +9,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { RETRY_JS, RETRY_SCRIPT_HASH, checkEndpoints, nameTokenId } from './worker.js';
 import { IPFS_OUTAGE, PROFILE_TEXT_KEYS, SITE_CHECK_SCRIPT, THEME_SCRIPT_HASH } from './profile-page.js';
-import { POST_CSP, REPLY_SCRIPT, REPLY_SCRIPT_HASH } from './post-page.js';
+import { POST_CSP, REPLY_SCRIPT, REPLY_SCRIPT_HASH, imageSize } from './post-page.js';
+
+// Tiny real images in the shapes covers come in: 1200x628, the link-preview shape, and 1200x480, a 5:2 banner.
+const CARD_PNG = 'iVBORw0KGgoAAAANSUhEUgAABLAAAAJ0AQAAAAAq8+f6AAAAc0lEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAJwNyewABZdJCWAAAAABJRU5ErkJggg==';
+const BANNER_PNG = 'iVBORw0KGgoAAAANSUhEUgAABLAAAAHgAQAAAACd7KkyAAAAXElEQVR42u3BAQEAAACCIP+vbkhAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwZGy8AAfGc7DgAAAAASUVORK5CYII=';
 import { createHash } from 'node:crypto';
 import {
   RPCS,
@@ -1808,7 +1812,7 @@ test('a name that is also an Object property is an ordinary name, not a reserved
 });
 
 test('posts.<domain> serves every name’s posts by path, subnames included, and nothing a name’s owner writes runs there', async () => {
-  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const pixel = CARD_PNG;
   const original = BODIES[POST_A.hash];
   const get = (path, { fetchMock = aliceProfile(), method } = {}) =>
     invoke('https://posts.gwei.domains' + path, { method, cache: makeCache(), fetchMock, env: { POST_INDEX: fakePostIndex() } });
@@ -1908,16 +1912,33 @@ test('posts.<domain> serves every name’s posts by path, subnames included, and
   }
 });
 
+test('a cover’s size is read from its header, for every format a stored cover can be', () => {
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const from = (...parts) => new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+  assert.deepEqual(imageSize(bytes(CARD_PNG)), { width: 1200, height: 628 });
+  assert.deepEqual(imageSize(bytes(BANNER_PNG)), { width: 1200, height: 480 });
+  assert.deepEqual(imageSize(bytes('UklGRkAAAABXRUJQVlA4TDQAAAAvr8ScAAcQEf0PCASS/cVHKKL/Gf/5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//w/')), { width: 1200, height: 628 }, 'lossless WebP');
+  assert.deepEqual(imageSize(bytes('UklGRjYAAABXRUJQVlA4ICoAAABQAwCdASpAADAAPtFor1IoJiQioqgBABoJaQAAE/GOHwhFgAD+852AAAA=')), { width: 64, height: 48 }, 'lossy WebP');
+  assert.deepEqual(imageSize(bytes('UklGRmAAAABXRUJQVlA4WAoAAAAQAAAAPwAALwAAQUxQSA8AAAABBxAREQASwv/1YkT/Uz8AVlA4ICoAAABQAwCdASpAADAAPtFor1IoJiQioqgBABoJaQAAE/GOHwhFgAD+852AAAA=')), { width: 64, height: 48 }, 'WebP with alpha (VP8X)');
+  assert.deepEqual(imageSize(bytes('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/wgALCAAwAEABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/2gAIAQEAAAABmAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAFD/2gAIAQEAAQUCQ//EABQQAQAAAAAAAAAAAAAAAAAAAFD/2gAIAQEABj8CQ//EABQQAQAAAAAAAAAAAAAAAAAAAFD/2gAIAQEAAT8hQ//aAAgBAQAAABAAAAAAAAD/xAAUEAEAAAAAAAAAAAAAAAAAAABQ/9oACAEBAAE/EEP/2Q==')), { width: 64, height: 48 }, 'progressive JPEG, past its other segments');
+  assert.deepEqual(imageSize(from('GIF89a', [0xb0, 0x04, 0x74, 0x02])), { width: 1200, height: 628 });
+  assert.deepEqual(imageSize(from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, 0x02, 0x74, 0x04, 0xb0])), { width: 1200, height: 628 }, 'baseline JPEG');
+  assert.equal(imageSize(from('<svg width="1200" height="628"/>')), null);
+  assert.equal(imageSize(bytes(CARD_PNG).subarray(0, 20)), null, 'a cut-off header');
+  assert.equal(imageSize(from([0xff, 0xd8, 0xff, 0xc4, 0, 2])), null, 'a JPEG without a frame header');
+});
+
 test('a post’s cover is its banner and its link preview, and a stored one is served for previews (from wei-names)', async () => {
-  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const pixel = CARD_PNG;
   const original = BODIES[POST_A.hash];
   const get = (path) => invoke('https://alice.gwei.domains' + path, { cache: makeCache(), fetchMock: aliceProfile(), env: { POST_INDEX: fakePostIndex() } });
   try {
     BODIES[POST_A.hash] = `![sunrise](data:image/png;base64,${pixel})\n\nThe post starts here.`;
     let html = await (await get('/posts/a1a1a1a1a1a1')).text();
-    assert.match(html, /<figure class="cover"><img src="data:image\/png;base64,iVBOR[^"]*" alt="sunrise"/);
+    assert.match(html, /<figure class="cover"><img src="data:image\/png;base64,iVBOR[^"]*" alt="sunrise" width="1200" height="628"/, 'with its size, so it shows whole without moving the page');
     assert.match(html, /<div class="post-body"><p>The post starts here\.<\/p><\/div>/, 'the cover isn’t shown twice');
     assert.match(html, /<meta property="og:image" content="https:\/\/alice\.gwei\.domains\/posts\/a1a1a1a1a1a1\/cover">/);
+    assert.match(html, /<meta property="og:image:type" content="image\/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="628">/);
     assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
     let res = await get('/posts/a1a1a1a1a1a1/cover');
     assert.equal(res.status, 200);
@@ -1925,9 +1946,16 @@ test('a post’s cover is its banner and its link preview, and a stored one is s
     assert.match(res.headers.get('content-security-policy'), /sandbox/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff', 'its bytes are only ever an image');
     assert.deepEqual(new Uint8Array(await res.arrayBuffer()), Uint8Array.from(atob(pixel), (c) => c.charCodeAt(0)));
+    // A 5:2 banner would lose its sides in X's 1.91:1 preview: the page shows it, the preview is the drawn card.
+    BODIES[POST_A.hash] = `![wide](data:image/png;base64,${BANNER_PNG})\n\nText`;
+    html = await (await get('/posts/a1a1a1a1a1a1')).text();
+    assert.match(html, /<figure class="cover"><img src="data:image\/png;base64,[^"]*" alt="wide" width="1200" height="480"/);
+    assert.match(html, /og:image" content="https:\/\/alice\.gwei\.domains\/\.well-known\/gwei-card\/a1a1a1a1a1a1\.png/, 'a banner X would crop isn’t the preview');
+    assert.equal((await get('/posts/a1a1a1a1a1a1/cover')).status, 200, 'though it is still served');
     BODIES[POST_A.hash] = '![](https://example.com/banner.jpg)\n\nText';
     html = await (await get('/posts/a1a1a1a1a1a1')).text();
     assert.match(html, /<meta property="og:image" content="https:\/\/example\.com\/banner\.jpg">/, 'a cover on the web is its own preview');
+    assert.match(html, /<img src="https:\/\/example\.com\/banner\.jpg" alt="" referrerpolicy/, 'with no size, so the page holds the preview shape for it');
     BODIES[POST_A.hash] = '![](data:image/svg+xml;base64,PHN2Zy8+)\n\nText';
     html = await (await get('/posts/a1a1a1a1a1a1')).text();
     assert.match(html, /<figure class="cover">/, 'an SVG cover shows, in an <img>');

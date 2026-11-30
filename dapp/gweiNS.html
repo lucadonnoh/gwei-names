@@ -447,7 +447,7 @@ body.modal-open { overflow: hidden; }
 .manage-form .post-tab:hover:not(.active) { color: var(--fg); background: transparent; }
 /* The post editor (ported from wei-names, MIT): a cover slot, a toolbar, and a bar for the room left. */
 .post-cover { margin: 0 0 12px; }
-.post-cover img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; background: var(--manage-bg); }
+.post-cover img { display: block; width: 100%; aspect-ratio: 1200 / 628; object-fit: cover; background: var(--manage-bg); }
 .post-cover-actions { margin-top: 6px; }
 .manage-form .post-cover button, .manage-form .post-toolbar button { width: auto; margin: 0 6px 0 0; padding: 4px 10px; font-size: 11px; text-transform: none; letter-spacing: 0; }
 .manage-form .post-cover .post-cover-add { width: 100%; padding: 18px; border-style: dashed; }
@@ -6553,7 +6553,7 @@ function updatePostCost() {
 // the post as data: URLs, so they live in its blob with nothing to pin anywhere; in the textarea they
 // are short tags (img:N), put in only when the post is built. ──
 const POST_IMAGE_MAX_PX = 1600;
-const POST_COVER_RATIO = 5 / 2; // the banner shape, cropped to on attach, as X articles show theirs
+const POST_COVER_RATIO = 1200 / 628; // cropped to on attach: the shape X and other link previews show whole
 const POST_IMAGE_MAX_CHARS = 110000; // one picture's share, so a single photo can't leave no room for text
 let postImages = new Map(); // tag id -> data URL
 let postCover = null; // data URL, or null

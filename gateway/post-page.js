@@ -31,13 +31,66 @@ export function coverBytes(url) {
     return null;
   }
 }
+// An image's size in pixels, read from its header without decoding it: PNG, GIF, JPEG and WebP. null
+// for anything else or a header that doesn't hold together.
+export function imageSize(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(0);
+  const be16 = (i) => (b[i] << 8) | b[i + 1], le16 = (i) => b[i] | (b[i + 1] << 8);
+  const le24 = (i) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
+  const be32 = (i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+  const ascii = (i, n) => String.fromCharCode(...b.subarray(i, i + n));
+  let size = null;
+  if (b.length >= 24 && b[0] === 0x89 && ascii(1, 3) === 'PNG' && ascii(12, 4) === 'IHDR') size = { width: be32(16), height: be32(20) };
+  else if (b.length >= 10 && (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a')) size = { width: le16(6), height: le16(8) };
+  else if (b.length >= 30 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') {
+    const chunk = ascii(12, 4);
+    if (chunk === 'VP8X') size = { width: le24(24) + 1, height: le24(27) + 1 };
+    else if (chunk === 'VP8 ' && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) size = { width: le16(26) & 0x3fff, height: le16(28) & 0x3fff };
+    else if (chunk === 'VP8L' && b[20] === 0x2f) {
+      const bits = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+      size = { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+  } else if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    // JPEG: walk the segments to the frame header (SOF0-SOF15, not DHT, JPG or DAC).
+    for (let i = 2; i + 8 < b.length;) {
+      if (b[i] !== 0xff) break;
+      const marker = b[i + 1];
+      if (marker === 0xff) { i++; continue; }
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        size = { width: be16(i + 7), height: be16(i + 5) };
+        break;
+      }
+      if (marker === 0xd9 || marker === 0xda) break;
+      i += 2 + be16(i + 2);
+    }
+  }
+  return size && size.width > 0 && size.height > 0 ? size : null;
+}
+
+// X shows a large link preview at about 1.91:1 and fills that frame, cutting off what doesn't fit (a 5:2
+// banner loses a quarter: its sides). A cover that would lose more than a tenth isn't the preview.
+const PREVIEW_RATIO = 1200 / 628;
+const fitsPreview = ({ width, height }) => {
+  const ratio = width / height;
+  return Math.min(ratio, PREVIEW_RATIO) / Math.max(ratio, PREVIEW_RATIO) >= 0.9;
+};
+
+// A cover stored in the post: its bytes, type and size (null size when its header can't be read).
+function storedCover(cover) {
+  const stored = cover?.url.startsWith('data:') ? coverBytes(cover.url) : null;
+  return stored && { ...stored, size: imageSize(stored.bytes) };
+}
+
 // The cover as a link preview's image: an https (or ipfs://, through the path gateway) cover is its own
-// URL, one inside the post is served from /posts/<id>/cover.
-function coverImage(post, pageUrl) {
-  const { cover } = splitCover(post.body);
+// URL, one inside the post is served from /posts/<id>/cover, with its size when it's known. A stored
+// cover that previews would crop badly gives way to the drawn card (null).
+function coverImage(post, pageUrl, cover, stored) {
   if (!cover) return null;
-  if (cover.url.startsWith('data:')) return coverBytes(cover.url) ? new URL(`posts/${post.hash.slice(2, 14)}/cover`, pageUrl).href : null;
-  return cover.url;
+  if (!cover.url.startsWith('data:')) return { image: cover.url };
+  if (!stored) return null;
+  if (stored.size && !fitsPreview(stored.size)) return null;
+  const image = new URL(`posts/${post.hash.slice(2, 14)}/cover`, pageUrl).href;
+  return stored.size ? { image, imageWidth: stored.size.width, imageHeight: stored.size.height, imageType: stored.type } : { image };
 }
 
 const short = (hex) => `${hex.slice(0, 10)}…${hex.slice(-6)}`;
@@ -129,10 +182,12 @@ export function renderPostPage({ name, pageUrl, profile, post, replies = null, r
   const description = excerpt(post.body) || `A post by ${name}.`;
   const share = `https://x.com/intent/post?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(url)}`;
   const { cover, body: text } = splitCover(post.body);
-  const coverUrl = coverImage(post, pageUrl);
+  const stored = storedCover(cover);
+  const coverPreview = coverImage(post, pageUrl, cover, stored);
+  const coverSize = stored?.size;
   const body =
     `<a class="byline" href="${root}">${avatarHtml(profile)}<span>${escapeHtml(name)}</span></a>` +
-    (cover ? `<figure class="cover"><img src="${escapeHtml(cover.url)}" alt="${escapeHtml(cover.alt)}" referrerpolicy="no-referrer"></figure>` : '') +
+    (cover ? `<figure class="cover"><img src="${escapeHtml(cover.url)}" alt="${escapeHtml(cover.alt)}"${coverSize ? ` width="${coverSize.width}" height="${coverSize.height}"` : ''} referrerpolicy="no-referrer"></figure>` : '') +
     `<h2 class="post-title">${escapeHtml(post.title)}</h2>` +
     `<div class="post-meta"><time datetime="${new Date(post.time * 1000).toISOString().slice(0, 10)}">${humanDate(post.time)}</time></div>` +
     `<div class="post-body">${renderMarkdown(text, { base: basePath(pageUrl) })}</div>` +
@@ -150,7 +205,7 @@ export function renderPostPage({ name, pageUrl, profile, post, replies = null, r
       metaTags({
         title: `${post.title} · ${name}`, description, url, type: 'article',
         // A cover is the post's preview image, as an article's banner is; without one, its drawn card.
-        ...(coverUrl ? { image: coverUrl, imageAlt: cover.alt || post.title, large: true }
+        ...(coverPreview ? { ...coverPreview, imageAlt: cover.alt || post.title, large: true }
           : cardImage(postCard(name, profile, post, pageUrl), postCardPath(post.hash), pageUrl, `${post.title}, a post by ${name}`)),
       }),
     body,
