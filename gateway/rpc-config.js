@@ -22,8 +22,10 @@ export const RPCS = [
 
 export const SEPOLIA_RPCS = [
   'https://ethereum-sepolia-rpc.publicnode.com',
-  // dRPC dropped Sepolia from its free plan (HTTP 400 "chain is not available on free plan", Nov 2026).
-  'https://sepolia.gateway.tenderly.co',
+  // dRPC dropped Sepolia from its free plan (HTTP 400 "chain is not available on free plan", Nov 2026),
+  // and Tenderly's public gateway answers Workers with 429 (it failed every daily check). ethPandaOps
+  // passed 5/5 from a Worker preview on 2026-12-01 and serves 2000-block eth_getLogs.
+  'https://rpc.sepolia.ethpandaops.io',
 ];
 
 export const CHAINS = {
