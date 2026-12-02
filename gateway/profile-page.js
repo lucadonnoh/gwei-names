@@ -352,8 +352,8 @@ function nameBadges(name, profile) {
 }
 
 // --- page template (gwei.domains look) -------------------------------------------------------------
-const DARK_VARS = '--bg:#0a0a0a;--fg:#e8e8e0;--muted:#888;--panel:#151515;--btn-bg:#e8e8e0;--btn-fg:#0a0a0a;--btn-hover:#ccc';
-const STYLE = ':root{--bg:#fff;--fg:#000;--muted:#666;--panel:#f5f5f5;--btn-bg:#000;--btn-fg:#fff;--btn-hover:#333}' +
+const DARK_VARS = '--bg:#0a0a0a;--fg:#e8e8e0;--muted:#888;--quote:#c4c4bc;--panel:#151515;--btn-bg:#e8e8e0;--btn-fg:#0a0a0a;--btn-hover:#ccc';
+const STYLE = ':root{--bg:#fff;--fg:#000;--muted:#666;--quote:#333;--panel:#f5f5f5;--btn-bg:#000;--btn-fg:#fff;--btn-hover:#333}' +
   // Dark follows the browser unless the visitor picked a theme (the .dark / .light class).
   `:root.dark{${DARK_VARS}}@media (prefers-color-scheme:dark){:root:not(.light){${DARK_VARS}}}` +
   '*{margin:0;padding:0;box-sizing:border-box}' +
@@ -402,7 +402,7 @@ const STYLE = ':root{--bg:#fff;--fg:#000;--muted:#666;--panel:#f5f5f5;--btn-bg:#
   '.post-body h2{font-size:22px;line-height:1.3;margin:36px 0 12px}.post-body h3{font-size:18px;margin:30px 0 10px}' +
   '.post-body h4{font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin:24px 0 8px}' +
   '.post-body ul,.post-body ol{padding-left:22px}.post-body li{margin-bottom:4px}' +
-  '.post-body blockquote{border-left:2px solid var(--muted);padding-left:14px;color:var(--muted)}' +
+  '.post-body blockquote{border-left:2px solid var(--muted);padding-left:14px;color:var(--quote)}' +
   '.post-body pre{background:var(--panel);padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5}' +
   '.post-body code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--panel);padding:1px 4px}' +
   '.post-body pre code{background:none;padding:0;font-size:inherit}' +
