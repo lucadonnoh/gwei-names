@@ -2,7 +2,7 @@
 #   docker build -f mirror/Dockerfile -t gwei-mirror .
 #   docker run -d --name gwei-mirror --restart unless-stopped -p 4001:4001 -p 4001:4001/udp -v gwei-mirror:/data gwei-mirror
 # CI publishes it as ghcr.io/lucadonnoh/gwei-mirror (amd64 and arm64).
-FROM ipfs/kubo:v0.43.1@sha256:b293923d66e490e70ced64df42ea7a6cf7eac2740e3fb29101df18070fa7be48 AS kubo
+FROM ipfs/kubo:v0.43.2@sha256:31b965f24ee47e3cb3832a5e3973f5102dd643932a9621a8c2fd7dbe5a0a799b AS kubo
 
 FROM node:24-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205
 COPY --from=kubo /usr/local/bin/ipfs /usr/local/bin/ipfs
