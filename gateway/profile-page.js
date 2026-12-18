@@ -71,6 +71,7 @@ function decodeString(r) {
   return new TextDecoder().decode(hexToBytes(r.data.slice((at + 32) * 2, (at + 32 + length) * 2))).trim();
 }
 const clip = (s, max) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
+const WHOLE_RECORD_MAX = { avatar: 200000, header: 200000, 'gwei-page': 65536, 'gwei-replies': 65536 };
 
 // What registering a name would cost, asked in the same Multicall3 call after the text records so a
 // name nobody holds can show its price: isAvailable(label, 0), getFee(label bytes), getPremium(id).
@@ -111,8 +112,11 @@ export function profileFromResults(results) {
   const text = {};
   PROFILE_TEXT_KEYS.forEach((key, i) => {
     const value = decodeString(results[3 + i]);
-    // gwei-replies is a list of settings, not text to show: clipped, it would lose the newest ones.
-    if (value) text[key] = key === 'gwei-replies' ? (value.length <= 65536 ? value : '') : clip(value, key === 'description' ? 500 : 300);
+    // Records that are data, not text to show, are kept whole up to a limit and dropped past it: cut, they
+    // break (an inline avatar or banner, often a long SVG data URI for on-chain NFT art; gwei-page's JSON;
+    // gwei-replies' settings). avatarUrl() and parseGweiPage() check what they get anyway.
+    const whole = WHOLE_RECORD_MAX[key];
+    if (value) text[key] = whole ? (value.length <= whole ? value : '') : clip(value, key === 'description' ? 500 : 300);
   });
   const expires = decodeUint(results[2]);
   const page = parseGweiPage(text['gwei-page']);
