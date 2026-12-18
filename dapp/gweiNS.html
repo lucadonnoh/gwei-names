@@ -7071,8 +7071,7 @@ async function doRefundPost(blob, publisher) {
 const REPLIES_RECORD = 'gwei-replies';
 const REPLY_MAX_BYTES = 1024;
 async function replyRoomFor(hash) {
-  const name = 'gwei-' + hash.slice(2, 45).toLowerCase();
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`calldata-chat/${name}/v1`)));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hash.toLowerCase())));
   return '0x' + Array.from(digest.slice(0, 20), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 function replyInputFrom(text) {
