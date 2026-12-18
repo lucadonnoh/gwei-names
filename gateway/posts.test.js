@@ -11,7 +11,7 @@ import {
 import { excerpt, linkUrl, renderMarkdown } from './markdown.js';
 import { texToMathml } from './math.js';
 import { PostStore, T_AUTHORIZED, T_BLOB_PUBLISHED, T_REMOVED, clientKey, postUrl } from './posts-store.js';
-import { decodeReply, encodeReply, namedRoom, replyRoom, replyRoomName, replyText, repliesOn, setRepliesRecord } from './replies-format.js';
+import { decodeReply, encodeReply, replyRoom, replyText, repliesOn, roomFromKey, setRepliesRecord } from './replies-format.js';
 import { keccak256 } from './web3-auto.js';
 import { blobVersionedHash } from '../dapp/vendor/kzg.bundle.mjs';
 
@@ -1072,12 +1072,10 @@ test('pointing the index at a new contract starts it over', async () => {
 
 // --- replies ------------------------------------------------------------------------------------
 test('reply rooms and messages are calldata-chat’s', async () => {
-  assert.equal(await namedRoom('general'), '0x9decc268bdc7b012334f0691e8e90ecf0e36967c', 'calldata-chat’s own general room');
-  const hash = '0x634cd7f83ccd7f1ee41766f919a1e43db9f099686aef408df0f460ac580d9830';
-  assert.equal(replyRoomName(hash), 'gwei-634cd7f83ccd7f1ee41766f919a1e43db9f099686ae');
-  assert.equal(replyRoomName(hash).length, 48, 'the longest room name calldata-chat takes');
-  assert.match(replyRoomName(hash), /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-  assert.equal(await replyRoom(hash), await namedRoom(replyRoomName(hash)));
+  assert.equal(await roomFromKey('general'), '0x0feae16d55365acf07fe9f909834361ba6ee6068', 'calldata-chat’s own general room');
+  const hash = '0x5f257abb45f27fe2ee33b156c7c63004da6e30e5ebd91e12c1220abd59fe671f';
+  assert.equal(await replyRoom(hash), '0x46bc3e20f11ff97104979c7faec4f4babe45c589', 'the room keyed by the post hash');
+  assert.equal(await replyRoom(hash.toUpperCase().replace('0X', '0x')), await replyRoom(hash), 'spelled in lowercase');
   assert.equal(encodeReply('gm'), '0x01676d', 'as in calldata-chat’s PROTOCOL.md');
   assert.equal(decodeReply(encodeReply('héllo 🌍\nworld')), 'héllo 🌍\nworld');
   assert.throws(() => encodeReply(''));
@@ -1189,6 +1187,37 @@ test('replies are indexed from the owner’s node: top-level 1-wei calls with a 
   await store.sync();
   assert.equal(store.replyCount(a.hash), 2, 'nothing twice');
   assert.ok(world.traceCalls > calls, 'and it keeps watching new blocks');
+});
+
+test('an index of rooms under the old derivation moves every post to its new room, and seq never goes back', async () => {
+  const world = fakeWorld();
+  const sql = memorySql();
+  const env = { POSTS_CONTRACT: CONTRACT, POSTS_FROM_BLOCK: '100', RPC_URL: 'https://rpc.test/', BLOB_SOURCES: '{"blobscan":"https://blobscan.test","beacons":[]}' };
+  const open = () => new PostStore(sql, env, { fetchImpl: world.fetch, now: () => world.timestamp(world.head) });
+  const store = open();
+  const a = postBytes('Moved');
+  const vh = serve(world, encodeBlob([a.bytes]));
+  store.upload(a.bytes, 'ip');
+  world.logs.push(authorized(500, 0, TOKEN, a.hash, ALICE), published(501, 0, a.hash, vh));
+  await store.sync();
+  // Rewind to an index built before: the post's room under the old derivation, with a reply in it.
+  const old = '0x' + 'e1'.repeat(20);
+  sql.exec('UPDATE room SET room = ?, scanned = ? WHERE hash = ?', old, world.head, a.hash);
+  sql.exec('INSERT INTO reply (tx, block, pos, ts, room, sender, text) VALUES (?, ?, ?, ?, ?, ?, ?)', '0x' + pad32('01d'), 600, 0, world.timestamp(600), old, BOB, 'to the old room');
+  sql.exec("DELETE FROM meta WHERE k = 'rooms'");
+  assert.equal(open().rows('SELECT room FROM room WHERE hash = ?', a.hash).length, 0, 'the old room is forgotten');
+
+  const room = await replyRoom(a.hash);
+  world.traces = [replyCall(room, 700, 0, BOB, 'to the new room')];
+  const moved = open();
+  await moved.sync();
+  assert.deepEqual(moved.rows('SELECT room FROM room WHERE hash = ?', a.hash).map((r) => r.room), [room]);
+  const { room: listed, replies } = await moved.replies(a.hash);
+  assert.equal(listed, room);
+  assert.deepEqual(replies.map((r) => r.text), ['to the new room'], 'caught up from the post’s first authorization');
+  const [{ seq }] = (await moved.replyArchive(0)).replies;
+  assert.ok(seq > 1, 'a reply found after the move comes after every seq handed out before');
+  assert.equal(open().meta('rooms'), moved.meta('rooms'), 'a restart keeps the rooms');
 });
 
 test('a reply’s sender shows by the name ethchat shows: GNS, else WNS, else a normalized ENS name, else none', async () => {

@@ -10,16 +10,15 @@ const utf8 = new TextEncoder();
 const strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-// A calldata-chat named room: the first 20 bytes of SHA-256("calldata-chat/<name>/v1").
-export async function namedRoom(name) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(`calldata-chat/${name}/v1`)));
+// A calldata-chat room: the first 20 bytes of the SHA-256 of its key, any string, byte for byte.
+export async function roomFromKey(key) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(key)));
   return '0x' + hex(digest.slice(0, 20));
 }
 
-// A post's room is the named room `gwei-` + the first 43 hex digits of its hash: 48 characters, the
-// longest name calldata-chat allows, so any calldata-chat client can open the thread too.
-export const replyRoomName = (postHash) => 'gwei-' + postHash.slice(2, 45).toLowerCase();
-export const replyRoom = (postHash) => namedRoom(replyRoomName(postHash));
+// A post's room is keyed by its hash, as calldata-chat keys replies to anything named by a hash
+// (lowercase 0x + 64 hex digits), so any calldata-chat client can open the thread too.
+export const replyRoom = (postHash) => roomFromKey(postHash.toLowerCase());
 
 // Reply text -> transaction input, or an error a person can act on.
 export function encodeReply(text) {

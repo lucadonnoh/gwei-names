@@ -99,6 +99,10 @@ export const DEFAULT_IPFS_GATEWAYS = ['https://ipfs.filebase.io'];
 // Bumped whenever the tables change shape; a different version (or a different contract) starts the
 // index over from the contract's deployment block.
 const SCHEMA_VERSION = '3';
+// How reply rooms are derived (replies-format.js). An index built under another derivation forgets
+// its rooms, and nothing else: each post's room is found again and caught up from its first
+// authorization. Replies to the old rooms stay as rows no room joins, so `seq` never goes back.
+const ROOMS_VERSION = 'sha256(postHash)';
 const TABLES = ['content', 'auth', 'pub', 'blobpub', 'removal', 'blob', 'carried', 'checked', 'names', 'blobcid', 'room', 'reply'];
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS content (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, title TEXT NOT NULL, time INTEGER, received INTEGER NOT NULL)',
@@ -193,6 +197,10 @@ export class PostStore {
       this.setMeta('schema', version);
     }
     for (const statement of SCHEMA) sql.exec(statement);
+    if (this.meta('rooms') !== ROOMS_VERSION) {
+      sql.exec('DELETE FROM room');
+      this.setMeta('rooms', ROOMS_VERSION);
+    }
   }
 
   rows(query, ...params) {

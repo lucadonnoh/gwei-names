@@ -148,9 +148,9 @@ against any IPFS node. An index that loses its copies gets them back the same wa
 A reply is a [calldata-chat](https://ethchat.gwei.limo) message, the protocol ethchat runs on. No
 contract and no publisher are involved: the transaction is the reply, and its sender is its author.
 
-- **Room.** A post's room is the calldata-chat named room `gwei-` + the first 43 hex digits of its
-  `postHash` (lowercase, after `0x`): the first 20 bytes of SHA-256(`calldata-chat/<that name>/v1`).
-  Nobody holds a key for it. Any calldata-chat client can open a post's thread under that name.
+- **Room.** A post's room is the calldata-chat room keyed by its `postHash`, written as lowercase
+  `0x` plus 64 hex digits: the first 20 bytes of the SHA-256 of those 66 characters. Nobody holds a
+  private key for it. Any calldata-chat client can open a post's thread at that address.
 - **Reply.** A successful top-level transaction from the replier to the room, of exactly 1 wei, whose
   input is `0x01` followed by 1 to 1,024 bytes of UTF-8. Anything else sent to the room is not a reply:
   another value, another first byte, invalid UTF-8, a call made from inside a contract, a reverted
