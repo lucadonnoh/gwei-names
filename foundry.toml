@@ -1,6 +1,6 @@
 [profile.default]
 solc_version = "0.8.33"
-evm_version = "prague"
+evm_version = "cancun"
 
 optimizer = true
 optimizer_runs = 20
@@ -39,6 +39,7 @@ main9 = "https://1rpc.io/eth"
 
 # Testnet
 sepolia = "https://ethereum-sepolia-rpc.publicnode.com"
+fuji = "${FUJI_RPC_URL}"
 
 [etherscan]
 main = { key = "${ETHERSCAN_API_KEY}", chain = 1 }
