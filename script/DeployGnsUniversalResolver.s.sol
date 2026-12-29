@@ -15,8 +15,9 @@ import {GnsUniversalResolver, INameNFT} from "../src/GnsUniversalResolver.sol";
 ///   forge script script/DeployGnsUniversalResolver.s.sol --rpc-url sepolia --broadcast --private-key $DEPLOYER_PK [--verify]
 ///   forge script script/DeployGnsUniversalResolver.s.sol --rpc-url main --broadcast --private-key $DEPLOYER_PK [--verify]
 contract DeployGnsUniversalResolver is Script {
-    // Gwei Name Service (same address on Ethereum mainnet and Sepolia).
-    address constant NAME_NFT = 0x9D51D507BC7264d4fE8Ad1cf7Fe191933A0a81d6;
+    // Gwei Name Service (same address on all blockchains).
+    // address constant NAME_NFT = 0x9D51D507BC7264d4fE8Ad1cf7Fe191933A0a81d6;
+    address constant NAME_NFT = 0xB671973E737c1793eE5AbCaA97769d7a81445704;
 
     function run() external returns (GnsUniversalResolver resolver) {
         vm.startBroadcast();
