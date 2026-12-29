@@ -1566,6 +1566,8 @@ async function notifyFailures(env, { checked, failures }) {
         authorization: `Bearer ${env.NTFY_TOKEN.trim()}`,
         title: 'gwei.domains gateway: endpoint check failed',
         tags: 'warning',
+        // Low: a fallback endpoint failing is worth a look, not a buzz, and it repeats daily.
+        priority: 'low',
         'user-agent': 'gwei-gateway health check (gwei.domains)',
       },
       body: `${failures.length} of ${checked} endpoints failed the daily check:\n${failures.join('\n')}\n\n` +
